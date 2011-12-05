@@ -103,10 +103,12 @@ def authenticate(request, credentials, attrs=()):
     auth = request.registry.get("auth")
     if auth is None:
         return False
+
     # Update an existing user object if one exists on the request.
     user = getattr(request, "user", None)
     if user is None:
         user = {}
+
     # Ensure that we have credentials["username"] for use by the backend.
     # Some repoze.who plugins like to use "login" instead of "username".
     # In the end, we must have credentials["username"].
@@ -118,6 +120,14 @@ def authenticate(request, credentials, attrs=()):
                     request.environ, request.registry.settings,
                     "", signature=AUTH_FAILURE)
             return False
+
+    # Normalize the password, if any, to be unicode.
+    if "password" in credentials and not isinstance(credentials["password"], unicode):
+        try:
+            credentials["password"] = credentials["password"].decode("utf8")
+        except UnicodeDecodeError:
+            return None
+
     # Authenticate against the configured backend.
     if not auth.authenticate_user(user, credentials, attrs):
         log_cef("Authentication Failed", 5,
@@ -125,6 +135,7 @@ def authenticate(request, credentials, attrs=()):
                 credentials["username"],
                 signature=AUTH_FAILURE)
         return False
+
     # Store the user dict on the request, and return it for conveience.
     if getattr(request, "user", None) is None:
         request.user = user

@@ -88,8 +88,8 @@ class UserTestCase(unittest.TestCase):
         self.config.include("mozsvc.user")
         self.config.set_authorization_policy(ACLAuthorizationPolicy())
         self.config.set_authentication_policy(HeaderAuthenticationPolicy())
-        auth = self.config.registry["auth"]
-        auth.create_user("user1", "password1", "test@mozilla.com")
+        self.auth = self.config.registry["auth"]
+        self.auth.create_user("user1", "password1", "test@mozilla.com")
 
     def tearDown(self):
         pyramid.testing.tearDown()
@@ -147,6 +147,23 @@ class UserTestCase(unittest.TestCase):
         credentials = {"username": "user1", "password": "BAD BAD BAD"}
         self.assertFalse(mozsvc.user.authenticate(request, credentials))
         self.assertEquals(request.user, {})
+
+    def test_authenticate_with_unicode_password(self):
+        credentials = {"username": "user1", "password": "password1"}
+        new_password = u"password\N{GREEK SMALL LETTER ALPHA}"
+        self.auth.update_password({"username": "user1"}, credentials, new_password)
+        # Auth works with unicode password.
+        request = self._make_request()
+        credentials = {"username": "user1", "password": new_password}
+        self.assertTrue(mozsvc.user.authenticate(request, credentials))
+        # Auth works with utf-encoded password.
+        request = self._make_request()
+        credentials = {"username": "user1", "password": new_password.encode("utf8")}
+        self.assertTrue(mozsvc.user.authenticate(request, credentials))
+        # Auth fails with badly-encoded password
+        request = self._make_request()
+        credentials = {"username": "user1", "password": new_password.encode("utf16")}
+        self.assertFalse(mozsvc.user.authenticate(request, credentials))
 
     def test_authenticate_with_unknown_username(self):
         request = self._make_request()
