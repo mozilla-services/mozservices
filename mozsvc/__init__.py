@@ -10,7 +10,9 @@ def includeme(config):
     into your Pyramid application config:
 
         * add a /__heartbeat__ route and default view implementation
+        * add a /__debug__ route and default view implementation
 
     """
-    config.add_route('heartbeat', '/__heartbeat__')
+    config.add_route('mozsvc.heartbeat', '/__heartbeat__')
+    config.add_route('mozsvc.debug', '/__debug__')
     config.scan('mozsvc.views')
