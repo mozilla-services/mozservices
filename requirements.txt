@@ -1,14 +1,51 @@
-pyramid>=1.5
-pyramid_debugtoolbar
-simplejson
-cef
-unittest2
-WebTest
-WSGIProxy
-pyramid_hawkauth
-tokenlib
-hawkauthlib
-umemcache
-gunicorn
+# --------
+# requires
+# --------
+
+-e file:../konfig#egg=konfig
+# konfig >= 2.0
+# git+https://github.com/return42/konfig@six#egg=konfig
+
+-e file:../tokenlib#egg=tokenlib
+# tokenlib >= 2.0
+# git+https://github.com/return42/tokenlib@six#egg=tokenlib
+
+-e file:../hawkauthlib#egg=hawkauthlib
+# hawkauthlib >= 2.0
+# git+https://github.com/return42/hawkauthlib@six#egg=hawkauthlib
+
+-e file:../pyramid_hawkauth#egg=pyramid_hawkauth
+# pyramid_hawkauth >= 2.0
+# git+https://github.com/return42/pyramid_hawkauth@six#egg=pyramid_hawkauth
+
 gevent
-konfig
+greenlet
+gunicorn
+psutil
+pyramid
+six
+webob
+
+python-memcached
+
+# --------------
+# tests_requires
+# --------------
+
+cornice
+testfixtures
+webtest
+WSGIProxy2
+
+
+# --------------
+# develop
+# --------------
+
+pytest
+pytest-cov
+pip
+pylint
+tox
+twine
+wheel

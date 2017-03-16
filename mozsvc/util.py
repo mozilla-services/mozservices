@@ -5,12 +5,11 @@
 # You can obtain one at http://mozilla.org/MPL/2.0/.
 # ***** END LICENSE BLOCK *****
 
+
 import json
 import time
 import socket
-import urllib
 import logging
-import urlparse
 import traceback
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -66,43 +65,6 @@ def maybe_resolve_name(name_or_object, package=None):
     """
     return DottedNameResolver(package).maybe_resolve(name_or_object)
 
-
-def dnslookup(url):
-    """Replaces a hostname by its IP in an url.
-
-    Uses gethostbyname to do a DNS lookup, so the nscd cache is used.
-
-    If gevent has patched the standard library, makes sure it uses the
-    original version because gevent uses its own mechanism based on
-    the async libevent's evdns_resolve_ipv4, which does not use
-    glibc's resolver.
-    """
-    try:
-        from gevent.socket import _socket
-        gethostbyname = _socket.gethostbyname
-    except ImportError:
-        import socket
-        gethostbyname = socket.gethostbyname
-
-    # parsing
-    parsed_url = urlparse.urlparse(url)
-    host, port = urllib.splitport(parsed_url.netloc)
-    user, host = urllib.splituser(host)
-
-    # resolving the host
-    host = gethostbyname(host)
-
-    # recomposing
-    if port is not None:
-        host = '%s:%s' % (host, port)
-
-    if user is not None:
-        host = '%s@%s' % (user, host)
-
-    parts = [parsed_url[0]] + [host] + list(parsed_url[2:])
-    return urlparse.urlunparse(parts)
-
-
 class JsonLogFormatter(logging.Formatter):
     """Log formatter that outputs machine-readable json.
 
@@ -135,7 +97,7 @@ class JsonLogFormatter(logging.Formatter):
         })
         # Include any custom attributes set on the record.
         # These would usually be collected metrics data.
-        for key, value in record.__dict__.iteritems():
+        for key, value in record.__dict__.items():
             if key not in self.DEFAULT_LOGRECORD_ATTRS:
                 details[key] = value
         # Only include the 'message' key if it has useful content

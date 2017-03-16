@@ -1,8 +1,9 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this file,
 # You can obtain one at http://mozilla.org/MPL/2.0/.
-"""
+# pylint: disable=E0602, W0613
 
+"""
 Classes for the management of auth-token signing secrets.
 
 The classes in this module can be used to obtain a hex-encoded secret key
@@ -19,6 +20,7 @@ The most appropriate choice will depend on operational and security
 requirements.
 
 """
+from __future__ import print_function
 
 import sys
 import csv
@@ -27,9 +29,9 @@ import os
 import time
 import hashlib
 from collections import defaultdict
-
 from tokenlib.utils import HKDF
 
+import six
 
 class Secrets(object):
     """Load node-specific secrets from a file.
@@ -56,13 +58,16 @@ class Secrets(object):
             filename = [filename]
 
         for name in filename:
-            with open(name, 'rb') as f:
+            _x = 'r'
+            if six.PY2:
+                _x = 'rb'
+            with open(name, _x) as f:
 
                 reader = csv.reader(f, delimiter=',')
                 for line, row in enumerate(reader):
                     if len(row) < 2:
                         continue
-                    node = row[0]
+                    node = six.u(row[0])
                     if node in self._secrets:
                         raise ValueError("Duplicate node line %d" % line)
                     secrets = []
@@ -70,16 +75,18 @@ class Secrets(object):
                         secret = secret.split(':')
                         if len(secret) != 2:
                             raise ValueError("Invalid secret line %d" % line)
-                        secrets.append(tuple(secret))
+                        secrets.append(tuple([ six.b(_x) for _x in secret]))
                     secrets.sort()
                     self._secrets[node] = secrets
 
     def save(self, filename):
-        with open(filename, 'wb') as f:
+        _x = 'w'
+        if six.PY2:
+            _x = 'wb'
+        with open(filename, _x) as f:
             writer = csv.writer(f, delimiter=',')
             for node, secrets in self._secrets.items():
-                secrets = ['%s:%s' % (timestamp, secret)
-                           for timestamp, secret in secrets]
+                secrets = [ '%s:%s' % (ts.decode(), s.decode()) for ts, s in secrets]
                 secrets.insert(0, node)
                 writer.writerow(secrets)
 
@@ -87,7 +94,8 @@ class Secrets(object):
         return [secret for timestamp, secret in self._secrets[node]]
 
     def add(self, node, size=256):
-        timestamp = str(int(time.time()))
+        node = six.u(node)
+        timestamp = six.b(str(int(time.time())))
         secret = binascii.b2a_hex(os.urandom(size))[:size]
         # The new secret *must* sort at the end of the list.
         # This forbids you from adding multiple secrets per second.
@@ -112,7 +120,7 @@ class FixedSecrets(object):
 
     """
     def __init__(self, secrets):
-        if isinstance(secrets, basestring):
+        if isinstance(secrets, six.string_types):
             secrets = secrets.split()
         self._secrets = secrets
 
@@ -140,11 +148,14 @@ class DerivedSecrets(object):
     HKDF_INFO_NODE_SECRET = b"services.mozilla.com/mozsvc/v1/node_secret/"
 
     def __init__(self, master_secrets):
-        if isinstance(master_secrets, basestring):
+        if isinstance(master_secrets, six.string_types):
             master_secrets = master_secrets.split()
-        self._master_secrets = master_secrets
+        # master secret has to be byte-string in Py2 & Py3
+        self._master_secrets = [six.b(s) for s in master_secrets]
 
     def get(self, node):
+        # node has to be byte-string in Py2 & Py2
+        node = six.b(node)
         hkdf_params = {
             "salt": None,
             "info": self.HKDF_INFO_NODE_SECRET + node,
@@ -154,7 +165,7 @@ class DerivedSecrets(object):
         for master_secret in self._master_secrets:
             # We want each hex-encoded derived secret to be the same
             # size as its (presumably hex-encoded) master secret.
-            size = len(master_secret) / 2
+            size = int(len(master_secret) / 2)
             node_secret = HKDF(master_secret, size=size, **hkdf_params)
             node_secrets.append(binascii.b2a_hex(node_secret))
         return node_secrets
@@ -178,32 +189,38 @@ def manage(args):
         python -m mozsvc.secrets derive <master_secret> <node_name>
 
     """
+
     def report_usage_error():
-        print>>sys.stderr, "\n".join(manage.__doc__.split("\n")[1:])
+        print("\n".join(manage.__doc__.split("\n")[1:]), file=sys.stderr)
         return 1
 
+    retVal = None
+
     if len(args) < 2:
-        return report_usage_error()
+        retVal = report_usage_error()
 
     if args[1] == "new":
         if len(args) > 3:
-            return report_usage_error()
+            retVal = report_usage_error()
         try:
             size = int(args[2])
         except ValueError:
-            return report_usage_error()
+            retVal = report_usage_error()
         except IndexError:
             size = 32
-        print os.urandom(size).encode('hex')
-        return 0
+        print(os.urandom(size).encode('hex'))
+        retVal =  0
 
     if args[1] == "derive":
         if len(args) != 4:
             return report_usage_error()
-        print DerivedSecrets([args[2]]).get(args[3])[0]
-        return 0
+        print(DerivedSecrets([args[2]]).get(args[3])[0])
+        retVal =  0
 
-    return report_usage_error()
+    if retVal is None:
+        retVal = report_usage_error()
+
+    return retVal
 
 
 if __name__ == "__main__":

@@ -1,7 +1,10 @@
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this file,
 # You can obtain one at http://mozilla.org/MPL/2.0/.
-import unittest2
+
+# pylint: disable=W1505
+
+import unittest
 import tempfile
 import os
 import time
@@ -10,7 +13,7 @@ import itertools
 from mozsvc.secrets import Secrets, FixedSecrets, DerivedSecrets
 
 
-class TestSecrets(unittest2.TestCase):
+class TestSecrets(unittest.TestCase):
 
     def setUp(self):
         self._files = []
@@ -32,7 +35,11 @@ class TestSecrets(unittest2.TestCase):
         # We can only add one secret per second to the file, since
         # they are timestamped to 1s resolution.  Fake it.
         real_time = time.time
-        time.time = itertools.count(int(real_time())).next
+
+        _i = itertools.count(int(real_time()))
+        def _next():
+            return next(_i)
+        time.time = _next
         try:
             secrets.add('phx23456')
             secrets.add('phx23456')
@@ -49,9 +56,9 @@ class TestSecrets(unittest2.TestCase):
         secrets.save(path)
 
         secrets2 = Secrets(path)
-        self.assertEqual(len(secrets2.get('phx23456')), 2)
-        self.assertEqual(len(secrets2.get('phx23')), 1)
-        self.assertEquals(secrets2.get('phx23456'), phx23456_secrets)
+        self.assertTrue(len(secrets2.get('phx23456')) == 2)
+        self.assertTrue(len(secrets2.get('phx23')) == 1)
+        self.assertTrue(secrets2.get('phx23456') == phx23456_secrets)
 
     def test_multiple_files(self):
         # creating two distinct files
@@ -68,14 +75,14 @@ class TestSecrets(unittest2.TestCase):
         # loading the two files
         files = one, two
         secrets = Secrets(files)
-        keys = secrets.keys()
+        keys = list(secrets.keys())
         keys.sort()
         self.assertEqual(keys, ['phx123', 'phx23456'])
 
     def test_fixed_secrets(self):
         secrets = FixedSecrets(['one', 'two'])
-        self.assertEquals(secrets.get('phx123'), ['one', 'two'])
-        self.assertEquals(secrets.get('phx234'), ['one', 'two'])
+        self.assertTrue(secrets.get('phx123') == ['one', 'two'])
+        self.assertTrue(secrets.get('phx234') == ['one', 'two'])
 
     def test_derived_secrets(self):
         master_secrets = ['abcdef', '1234567890']
